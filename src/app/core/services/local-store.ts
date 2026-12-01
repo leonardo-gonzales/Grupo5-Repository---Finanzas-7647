@@ -1,3 +1,4 @@
+import { modoCompartido, solicitarOperacion } from './api-compartida';
 import { conSQLite } from './sqlite-store';
 import { procesarVentaCredito, r2, hoyLocal, fechaValida } from '../finanzas/motor-financiero';
 import { condiciones, articulo, ciclo, fechasCiclo, horaLima } from './condiciones';
@@ -490,7 +491,7 @@ export function createLocalStore(
     }
     const username = session.getItem(SESSION_KEY);
     const found = d.usuarios.find(
-      (u) => u.usuario === (username === '1' ? 'admin@tortishop.pe' : username),
+      (u) => u.usuario === (!strict && username === '1' ? 'admin@tortishop.pe' : username),
     );
     if (!found) throw Error('Inicie sesión');
     account = found;
@@ -910,6 +911,7 @@ async function execute<T>(url: string, method: string, body: unknown): Promise<T
   return value;
 }
 export function operacionLocal<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  if (modoCompartido) return solicitarOperacion<T>(url, method, body);
   const work = () =>
     navigator.locks
       ? navigator.locks.request('TortiShopV6SQLite', () => execute<T>(url, method, body))

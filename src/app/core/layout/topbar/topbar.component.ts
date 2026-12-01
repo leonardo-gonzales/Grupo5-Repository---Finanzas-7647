@@ -1,3 +1,4 @@
+import { modoCompartido } from '../../services/api-compartida';
 import { Component, Output, EventEmitter, signal } from '@angular/core';
 import { operacionLocal } from '../../services/local-store';
 import { CommonModule } from '@angular/common';
@@ -11,7 +12,7 @@ import { CommonModule } from '@angular/common';
       <div class="ts-topbar-left">
         <button class="ts-menu-btn" (click)="toggleSidebar.emit()" aria-label="Menú">☰</button>
         <span class="ts-env-title">{{ perfil()?.nombreNegocio || 'TortiShop' }}</span>
-        <span class="ts-json-pill">Modo local · SQLite</span>
+        <span class="ts-json-pill">{{ compartido ? 'Servidor' : 'Modo local' }} · SQLite</span>
       </div>
 
       <div class="ts-topbar-right">
@@ -122,6 +123,7 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class TopbarComponent {
+  readonly compartido = modoCompartido;
   perfil = signal<any>(null);
   constructor() {
     void operacionLocal('/session')

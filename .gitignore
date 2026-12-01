@@ -48,3 +48,6 @@ Thumbs.db
 /tests/generated/
 /.angular
 /node_modules
+
+/server/generated/
+/server/data/

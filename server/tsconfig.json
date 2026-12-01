@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.local-tests.json",
+  "compilerOptions": { "outDir": "./generated", "rootDir": "../src" },
+  "include": ["../src/app/core/services/local-store.ts"]
+}
