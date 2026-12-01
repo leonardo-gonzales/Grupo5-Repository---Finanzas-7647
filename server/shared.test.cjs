@@ -85,6 +85,45 @@ test(
     await stop();
     await start();
     await verify();
+    // El cliente consulta desde otra sesión lo que el negocio registra.
+    const alta = await call('/usuarios', a, {
+      usuario: 'cliente-prueba',
+      clave: 'ClienteDemo123',
+      clienteId: c.cliente_id,
+    });
+    assert.equal(alta.status, 200);
+    const clienteLogin = await call('/login', '', {
+      usuario: 'cliente-prueba',
+      clave: 'ClienteDemo123',
+    });
+    const cliente = (await clienteLogin.json()).token;
+    assert.ok(cliente);
+    const fechas = { clienteId: c.cliente_id, hasta: '2026-10-26', fecha: '2026-10-26' };
+    const ruta = '/estado-cuenta?' + new URLSearchParams(fechas);
+    const listado = await (await call(ruta, cliente)).json();
+    assert.equal(listado.rows.length, 1);
+    assert.ok(listado.referencia);
+    const pago = {
+      ...fechas,
+      monto: listado.total,
+      metodo: 'Efectivo',
+      referencia: listado.referencia,
+    };
+    assert.notEqual((await call('/pago-ciclo', cliente, pago)).status, 200);
+    assert.notEqual(
+      (await call('/pago-ciclo', a, { ...pago, monto: pago.monto - 0.01 })).status,
+      200,
+    );
+    // El mismo importe presentado para otra fecha no autoriza el cobro.
+    const obsoleto = await call('/pago-ciclo', a, { ...pago, fecha: '2026-10-25' });
+    assert.match((await obsoleto.json()).error, /listado nuevamente/);
+    const cobros = await Promise.all([call('/pago-ciclo', a, pago), call('/pago-ciclo', b, pago)]);
+    assert.deepEqual(cobros.map((r) => r.status).sort(), [200, 400]);
+    const actualizado = await (await call(ruta, cliente)).json();
+    assert.equal(actualizado.total, 0);
+    const [pagado] = await (await call('/creditos', cliente)).json();
+    assert.equal(pagado.pagos.length, 1);
+    assert.equal(pagado.pagos[0].total, listado.total);
     await call('/logout', a, {});
     assert.equal((await call('/session', a)).status, 401);
     await verify();

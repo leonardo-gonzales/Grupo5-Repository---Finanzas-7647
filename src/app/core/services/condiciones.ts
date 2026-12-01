@@ -65,3 +65,18 @@ export function horaLima() {
     hourCycle: 'h23',
   }).format(new Date());
 }
+
+/** Identifica los importes y cuotas que el administrador revisó antes de cobrar. */
+export function referenciaCobro(
+  cliente: number,
+  hasta: string,
+  fecha: string,
+  rows: ReturnType<typeof ciclo>,
+) {
+  return JSON.stringify([
+    cliente,
+    hasta,
+    fecha,
+    rows.map((r) => [r.id, r.cuota, r.f.cuota, r.mora, r.total]),
+  ]);
+}
