@@ -1,3 +1,16 @@
+# TortiShop — aplicación compartida del Grupo 5
+
+Con Node 24.15 o posterior de la rama 24, ejecutar `npm ci` y `npm start`. Abrir http://127.0.0.1:4200. El comando compila Angular y arranca un servidor Node que sirve la interfaz y la API en el mismo origen. Las cuentas iniciales se indican abajo.
+
+Cada pestaña inicia su propia sesión. El servidor comprueba el rol y el negocio, recalcula las operaciones con el motor financiero y guarda los cambios transaccionalmente en SQLite, en `server/data/tortishop.sqlite`. El modelo conserva los snapshots por negocio de V6. Las sesiones caducan a las ocho horas. Los cierres siguen generándose al consultar la aplicación. Usar datos de demostración. Antes de publicar en Internet hacen falta HTTPS y sustituir las credenciales de demostración.
+
+Para una demostración en una red de confianza, fijar `$env:HOST='0.0.0.0'` antes de arrancar y entrar desde los dispositivos a la IP del servidor con el mismo puerto. Se puede configurar `PORT` y la ruta persistente `TORTISHOP_DB`. La app compartida comienza con sus propios datos. Los registros de navegadores anteriores permanecen en el modo local, disponible con `npm run start:local`.
+
+Pruebas del modo compartido: `npm run test:server`. Comprueban dos sesiones independientes, creación y consulta del mismo crédito, reapertura tras reiniciar y cierre de sesión. Para las pruebas de dominio y Angular ejecutar `npm run test:local` y `npm test -- --watch=false`.
+
+## Referencia histórica del modo local V6
+
+Las instrucciones y limitaciones que siguen describen la versión exclusivamente local. Para reproducirla, usar `npm run start:local` en lugar de `npm start`.
 # TortiShop V6 — Grupo 5 / Finanzas e Ingeniería Económica (SI642)
 
 Aplicación académica web **exclusivamente frontend**, Angular, TypeScript y Angular Material. La base de datos local es **SQLite mediante sql.js (WebAssembly)**, sin servidor de aplicación, API REST, Docker ni instalación de un gestor externo. Angular CLI sirve únicamente el frontend en desarrollo.

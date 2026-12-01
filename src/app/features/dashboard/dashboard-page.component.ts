@@ -15,7 +15,7 @@ import { DataTableComponent } from '../../shared/components/data-table/data-tabl
     <app-page-header
       breadcrumb="TortiShop · Panel general"
       title="Bienvenido a TortiShop"
-      subtitle="Operaciones guardadas en este navegador."
+      subtitle="Resumen de operaciones del negocio."
       ><a routerLink="/ventas" class="ts-btn ts-btn-secondary">Abrir caja</a
       ><a routerLink="/creditos/nueva" class="ts-btn ts-btn-primary"
         >Nueva venta a crédito</a
