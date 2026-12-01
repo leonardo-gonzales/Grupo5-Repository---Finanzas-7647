@@ -53,6 +53,13 @@ test(
       return (await r.json()).token;
     }
     await start();
+    const db = new (require('node:sqlite').DatabaseSync)(path.join(dir, 'test.sqlite'), { readOnly: true });
+    try {
+      const registro = db.prepare('SELECT valor FROM registros WHERE clave=?').get('tortishop.local.v2');
+      assert.ok(Object.values(JSON.parse(registro.valor).cierres).some((c) => c.definitivo));
+    } finally {
+      db.close();
+    }
     assert.equal((await call('/creditos')).status, 401);
     const a = await login(),
       b = await login();
