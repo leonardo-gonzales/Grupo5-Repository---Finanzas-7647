@@ -1,7 +1,14 @@
 import { modoCompartido, solicitarOperacion } from './api-compartida';
 import { conSQLite } from './sqlite-store';
 import { procesarVentaCredito, r2, hoyLocal, fechaValida } from '../finanzas/motor-financiero';
-import { condiciones, articulo, ciclo, fechasCiclo, horaLima } from './condiciones';
+import {
+  condiciones,
+  articulo,
+  ciclo,
+  fechasCiclo,
+  horaLima,
+  referenciaCobro,
+} from './condiciones';
 import { saldoVenta, registrarPago, VentaGuardada } from '../finanzas/pagos';
 import pagos from '../../../data/pagos.json';
 import dashboard from '../../../data/dashboard.json';
@@ -657,6 +664,7 @@ export function createLocalStore(
         return result({
           rows,
           total,
+          referencia: referenciaCobro(id, hasta, fecha, rows),
           corte: f.corte,
           pago: f.pago,
           horaCorte: c.horaCorte,
@@ -664,6 +672,11 @@ export function createLocalStore(
           moneda: c.moneda,
         });
       }
+      if (b.referencia !== undefined)
+        check(
+          b.referencia === referenciaCobro(id, hasta, fecha, rows),
+          'El estado de cuenta cambió. Genere el listado nuevamente.',
+        );
       check(rows.length && money(b.monto) && b.monto === total, 'Pague el total del ciclo');
       for (const x of [...rows].sort((a, b) => a.id.localeCompare(b.id) || a.cuota - b.cuota)) {
         const v = state.credits.find((v) => v.id === x.id)!;

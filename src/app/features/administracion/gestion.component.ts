@@ -104,7 +104,12 @@ import { hoyLocal } from '../../core/finanzas/motor-financiero';
           >Incluye obligaciones pendientes hasta ese vencimiento y las ya vencidas a la fecha de
           pago.</small
         ><label
-          >Fecha de cálculo/pago <input class="ts-input" type="date" [(ngModel)]="fecha" /></label
+          >Fecha de cálculo/pago
+          <input
+            class="ts-input"
+            type="date"
+            [(ngModel)]="fecha"
+            (ngModelChange)="invalidarListado()" /></label
         ><button class="ts-btn" (click)="consultar()">Generar listado</button>
         @if (reporte) {
           <div style="overflow:auto">
@@ -177,7 +182,7 @@ import { hoyLocal } from '../../core/finanzas/motor-financiero';
               </select></label
             ><button
               class="ts-btn ts-btn-primary"
-              [disabled]="!reporte.rows.length"
+              [disabled]="pagando || !reporte.rows.length"
               (click)="pagar()"
             >
               Pagar ciclo completo
@@ -240,7 +245,16 @@ export class GestionComponent implements OnInit {
       }
     });
   }
+  private consulta = 0;
+  pagando = false;
+  invalidarListado() {
+    this.consulta++;
+    this.reporte = null;
+    this.monto = 0;
+  }
   actualizarCiclo() {
+    this.invalidarListado();
+    this.hasta = '';
     const c = this.clientes.find((x) => x.cliente_id === this.clienteId);
     if (c && this.mes) {
       this.hasta = fechasCiclo(this.mes, c).pago;
@@ -270,7 +284,9 @@ export class GestionComponent implements OnInit {
   }
   consultar() {
     void this.run(async () => {
-      this.reporte = await operacionLocal(
+      this.invalidarListado();
+      const consulta = this.consulta;
+      const reporte = await operacionLocal<any>(
         '/estado-cuenta?' +
           new URLSearchParams({
             clienteId: String(this.clienteId),
@@ -278,20 +294,29 @@ export class GestionComponent implements OnInit {
             fecha: this.fecha,
           }),
       );
-      this.monto = this.reporte.total;
+      if (consulta !== this.consulta) return;
+      this.reporte = reporte;
+      this.monto = reporte.total;
     });
   }
   pagar() {
+    if (this.pagando || !this.reporte?.rows.length) return;
+    this.pagando = true;
     void this.run(async () => {
       await operacionLocal('/pago-ciclo', 'POST', {
         clienteId: this.clienteId,
         hasta: this.hasta,
         fecha: this.fecha,
+        referencia: this.reporte.referencia,
         monto: this.monto,
         metodo: this.metodo,
       });
       this.reporte = null;
       this.mensaje = 'Pago registrado';
+    }).finally(() => {
+      this.pagando = false;
+      this.invalidarListado();
+      this.cdr.markForCheck();
     });
   }
 }
