@@ -24,6 +24,22 @@ const storage = {
 };
 let queue = Promise.resolve();
 
+function programarCortes() {
+  const trabajo = queue.then(() => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      createLocalStore(storage, null, undefined, true).procesarCortes();
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  });
+  queue = trabajo.catch((error) => console.error('No se pudo generar el cierre:', error.message));
+}
+programarCortes();
+setInterval(programarCortes, 60_000).unref();
+
 async function api(req, res, route) {
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) return res.writeHead(405).end();
   if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
@@ -133,6 +149,6 @@ const server = http.createServer(async (req, res) => {
       .end(JSON.stringify({ error: internal ? 'Error interno del servidor' : error.message }));
   }
 });
-server.listen(Number(process.env.PORT || 4200), process.env.HOST || '127.0.0.1', () =>
+queue.then(() => server.listen(Number(process.env.PORT || 4200), process.env.HOST || '127.0.0.1', () =>
   console.log('TortiShop en puerto', server.address().port),
-);
+));

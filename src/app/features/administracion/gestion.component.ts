@@ -160,7 +160,7 @@ import { hoyLocal } from '../../core/finanzas/motor-financiero';
               <summary>Listado generado al cierre</summary>
               <p>
                 Total contractual al corte: {{ reporte.cierre.total | number: '1.2-2' }}
-                {{ reporte.moneda }}
+                {{ reporte.cierre.moneda || reporte.moneda }}
               </p>
               @for (r of reporte.cierre.rows; track r.id + '-' + r.k) {
                 <p>

@@ -71,6 +71,7 @@ interface State {
   sampleBalancesCleared?: boolean;
   migrationWarnings: string[];
   cierres?: Record<string, any>;
+  mesRevisado?: string;
 }
 function initial(): State {
   const catalog = structuredClone({ clientes, productos, sucursales, proveedores }) as Record<
@@ -469,6 +470,76 @@ export function createLocalStore(
     b.cuotas >= 1 &&
     b.cuotas <= 60;
 
+  function cerrar(c: any, mes: string, fecha = today(), hora = horaLima(), definitivo = false) {
+    const f = fechasCiclo(mes, c);
+    const key = c.cliente_id + '-' + mes;
+    const anterior = state.cierres?.[key];
+    if (anterior?.definitivo) return anterior;
+    if (
+      f.corte > fecha ||
+      (f.corte === fecha && (hora < c.horaCorte || (definitivo && hora === c.horaCorte)))
+    )
+      return undefined;
+    state.cierres ??= {};
+    const rows = state.credits
+      .filter(
+        (v) =>
+          v.clienteId === c.cliente_id &&
+          (v.entrada.fechaCompra < f.corte ||
+            (v.entrada.fechaCompra === f.corte &&
+              (v.entrada.horaCompra ?? '00:00') <= c.horaCorte)),
+      )
+      .flatMap((v) =>
+        (v.resultado.cronograma ?? [])
+          .filter(
+            (row) =>
+              row.vencimiento <= f.pago &&
+              !(v.pagos ?? []).some((p) => p.cuota === row.k && p.fecha <= f.corte),
+          )
+          .map((row) => ({
+            id: v.id,
+            compra: v.entrada.fechaCompra,
+            producto: v.producto,
+            moneda: v.entrada.moneda ?? 'PEN',
+            ...row,
+          })),
+      )
+      .sort((a, b) => a.compra.localeCompare(b.compra));
+    const cierre = {
+      ...f,
+      definitivo,
+      moneda: c.moneda,
+      horaCorte: c.horaCorte,
+      rows,
+      total: r2(rows.reduce((n, r) => n + r.cuota, 0)),
+    };
+    if (JSON.stringify(cierre) !== JSON.stringify(state.cierres[key])) {
+      state.cierres[key] = cierre;
+      commit(null);
+    }
+    return cierre;
+  }
+
+  // El cursor conserva el primer mes que hay que revisar después de un reinicio.
+  function procesarCortes(fecha = today(), hora = horaLima()) {
+    const actual = fecha.slice(0, 7);
+    for (const negocio of directory().negocios.filter((n) => n.estado === 'Activo')) {
+      stateKey = negocio.id === 1 ? STORAGE_KEY : STORAGE_KEY + '.negocio.' + negocio.id;
+      state = read();
+      const anterior = new Date(actual + '-01T00:00:00Z');
+      anterior.setUTCMonth(anterior.getUTCMonth() - 1);
+      const primerMes = state.mesRevisado ?? anterior.toISOString().slice(0, 7);
+      const cursor = new Date(primerMes + '-01T00:00:00Z');
+      for (let mes = primerMes; mes <= actual; mes = cursor.toISOString().slice(0, 7)) {
+        for (const cliente of list('clientes')) cerrar(cliente, mes, fecha, hora, true);
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      }
+      if (state.mesRevisado !== actual) {
+        state.mesRevisado = actual;
+        commit(null);
+      }
+    }
+  }
   const request = async <T>(url: string, method = 'GET', body?: unknown): Promise<T> => {
     const b = body as any;
     const result = (v: unknown) => structuredClone(v) as T;
@@ -563,49 +634,6 @@ export function createLocalStore(
     check(account.rol !== 'sistema', 'Seleccione gestión de negocios');
     stateKey = account.negocio === 1 ? STORAGE_KEY : STORAGE_KEY + '.negocio.' + account.negocio;
     state = read();
-    // Al abrir la app, materializa los cierres ya alcanzados; permite reconstruir meses anteriores.
-    // La fecha/hora de compra y los recibos determinan qué existía al cierre, incluso si se registró después.
-    function cerrar(c: any, mes: string) {
-      const f = fechasCiclo(mes, c);
-      const key = c.cliente_id + '-' + mes;
-      if (f.corte > today() || (f.corte === today() && horaLima() < c.horaCorte)) return undefined;
-      state.cierres ??= {};
-      const rows = state.credits
-        .filter(
-          (v) =>
-            v.clienteId === c.cliente_id &&
-            (v.entrada.fechaCompra < f.corte ||
-              (v.entrada.fechaCompra === f.corte &&
-                (v.entrada.horaCompra ?? '00:00') <= c.horaCorte)),
-        )
-        .flatMap((v) =>
-          (v.resultado.cronograma ?? [])
-            .filter(
-              (row) =>
-                row.vencimiento <= f.pago &&
-                !(v.pagos ?? []).some((p) => p.cuota === row.k && p.fecha <= f.corte),
-            )
-            .map((row) => ({
-              id: v.id,
-              compra: v.entrada.fechaCompra,
-              producto: v.producto,
-              moneda: v.entrada.moneda ?? 'PEN',
-              ...row,
-            })),
-        )
-        .sort((a, b) => a.compra.localeCompare(b.compra));
-      const cierre = {
-        ...f,
-        horaCorte: c.horaCorte,
-        rows,
-        total: r2(rows.reduce((n, r) => n + r.cuota, 0)),
-      };
-      if (JSON.stringify(cierre) !== JSON.stringify(state.cierres[key])) {
-        state.cierres[key] = cierre;
-        commit(null);
-      }
-      return cierre;
-    }
     if (account.rol === 'negocio' && strict) {
       const current = today().slice(0, 7);
       const prev = new Date(current + '-01T00:00:00Z');
@@ -886,7 +914,7 @@ export function createLocalStore(
     }
     throw Error('Operación local inexistente');
   };
-  return { request };
+  return { request, procesarCortes };
 }
 // SQLite es la fuente de verdad. La migración de V5 no modifica la base anterior.
 let queue: Promise<unknown> = Promise.resolve();

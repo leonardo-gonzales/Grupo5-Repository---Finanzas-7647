@@ -384,3 +384,31 @@ test('V5: condiciones por cliente y modalidades del producto, pago consolidado y
   assert.equal((await req(query)).rows.length, 0);
   await assert.rejects(req('/pago-ciclo', 'POST', pay));
 });
+
+test('cierre sin sesión respeta el minuto de corte y recupera los meses tras reiniciar', async () => {
+  const storage = new MemoryStorage();
+  const key = 'tortishop.local.v2';
+  const load = () => JSON.parse(storage.getItem(key));
+  const app = createLocalStore(storage, new MemoryStorage(), () => '2026-10-15', true);
+  await app.request('/login', 'POST', { usuario: 'admin@tortishop.pe', clave: 'TortiDemo2026' });
+  const venta = await app.request('/creditos', 'POST', {
+    clienteId: 6, sucursalId: 1,
+    entrada: { monto: 100, modalidad: 'unico', cuotas: 1, fechaCompra: '2026-10-15', horaCompra: '12:00' },
+  });
+  const state = load();
+  state.catalog.clientes.find((c) => c.cliente_id === 6).horaCorte = '14:00';
+  storage.setItem(key, JSON.stringify(state));
+  const job = createLocalStore(storage, null, undefined, true);
+  job.procesarCortes('2026-10-20', '14:00');
+  assert.ok(!load().cierres['6-2026-10']?.definitivo);
+  job.procesarCortes('2026-10-20', '14:01');
+  const cierre = load().cierres['6-2026-10'];
+  assert.equal(cierre.definitivo, true);
+  assert.deepEqual(cierre.rows.map((r) => r.id), [venta.id]);
+  const snapshot = storage.getItem(key);
+  job.procesarCortes('2026-10-20', '14:02');
+  assert.equal(storage.getItem(key), snapshot);
+  createLocalStore(storage, null, undefined, true).procesarCortes('2027-01-21', '10:00');
+  for (const mes of ['2026-11', '2026-12', '2027-01']) assert.ok(load().cierres['6-' + mes].definitivo);
+  assert.deepEqual(load().cierres['6-2026-10'], cierre);
+});
