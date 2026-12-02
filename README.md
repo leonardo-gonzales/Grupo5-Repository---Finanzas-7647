@@ -18,6 +18,9 @@ Abrir http://localhost:4200. Si PowerShell bloquea npm.ps1, ejecutar `npm.cmd ci
 | admin@tortishop.pe | TortiDemo2026 | Administrador de Tortas Gaby |
 | sistema@tortishop.pe | TortiSistema2026 | Administrador del sistema |
 
+También se dispone de una versión web publicada en GitHub Pages:
+https://aledusty.github.io/Grupo5-Repository---Finanzas-7647/login
+
 El registro público está deshabilitado: el administrador del sistema crea negocios y cada administrador de negocio crea las cuentas de sus vendedores desde **Estado de cuenta y usuarios**. Solo administradores y vendedores pueden iniciar sesión; los clientes son contactos y no llevan contraseña ni cuenta de acceso. Al abrir un negocio sin operaciones, se guardan en SQLite ventas y créditos de demostración (marcados con `DEMO`) para explorar caja, cronogramas y pagos; se crean una sola vez y no reemplazan operaciones existentes. Cada negocio conserva sus operaciones aisladas. El botón **Cambiar contraseña** permite actualizar la clave comprobando primero la contraseña actual. Las contraseñas se guardan con sal y PBKDF2-SHA256, nunca en texto plano. El acceso rechaza usuarios o contraseñas incorrectos. La autenticación y los permisos son **una simulación académica local**, no una barrera de seguridad de producción: el usuario que controla el navegador puede modificar código o datos. No introducir información personal real.
 
 ## Demostración
